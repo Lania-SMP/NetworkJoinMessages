@@ -1,9 +1,10 @@
 package xyz.earthcow.networkjoinmessages.common.commands;
 
+import lombok.val;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import xyz.earthcow.networkjoinmessages.common.abstraction.CoreCommandSender;
-import xyz.earthcow.networkjoinmessages.common.general.NetworkJoinMessagesCore;
+import xyz.earthcow.networkjoinmessages.common.general.Core;
 
 import java.util.List;
 
@@ -16,8 +17,8 @@ public class CoreImportCommand implements Command {
             return;
         }
 
-        for (String arg : args) {
-            if (!NetworkJoinMessagesCore.getInstance().getFirstJoinTracker().addUsersFromUserCache(arg)) {
+        for (val arg : args) {
+            if (!Core.getInstance().getStorage().importJoinedPlayersFromFile(arg)) {
                 coreCommandSender.sendMessage(Component.text("Failed to import users from " + arg, NamedTextColor.RED));
             } else {
                 coreCommandSender.sendMessage(Component.text("Successfully imported users from " + arg, NamedTextColor.GREEN));

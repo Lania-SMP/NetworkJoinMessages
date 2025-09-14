@@ -1,29 +1,33 @@
 package xyz.earthcow.networkjoinmessages.common.util;
 
-import dev.dejvokep.boostedyaml.YamlDocument;
+import lombok.val;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.LuckPermsProvider;
-import net.luckperms.api.model.user.User;
 import net.william278.papiproxybridge.api.PlaceholderAPI;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import xyz.earthcow.networkjoinmessages.common.abstraction.CoreBackendServer;
 import xyz.earthcow.networkjoinmessages.common.abstraction.CoreCommandSender;
 import xyz.earthcow.networkjoinmessages.common.abstraction.CorePlayer;
-import xyz.earthcow.networkjoinmessages.common.abstraction.PremiumVanish;
-import xyz.earthcow.networkjoinmessages.common.general.ConfigManager;
-import xyz.earthcow.networkjoinmessages.common.general.NetworkJoinMessagesCore;
+import xyz.earthcow.networkjoinmessages.common.config.ConfigManager;
+import xyz.earthcow.networkjoinmessages.common.general.Core;
 import xyz.earthcow.networkjoinmessages.common.general.Storage;
+import xyz.earthcow.networkjoinmessages.common.general.TranslationManager;
 import xyz.earthcow.networkjoinmessages.common.modules.MiniPlaceholdersHook;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 public class MessageHandler {
 
@@ -45,33 +49,33 @@ public class MessageHandler {
     private static String translateLegacyCodes(String str) {
         str = replaceEssentialsColorCodes(str);
         return str
-            .replace('§', '&')
-            .replace("&0", convertToTag(NamedTextColor.BLACK.asHexString()))
-            .replace("&1", convertToTag(NamedTextColor.DARK_BLUE.asHexString()))
-            .replace("&2", convertToTag(NamedTextColor.DARK_GREEN.asHexString()))
-            .replace("&3", convertToTag(NamedTextColor.DARK_AQUA.asHexString()))
-            .replace("&4", convertToTag(NamedTextColor.DARK_RED.asHexString()))
-            .replace("&5", convertToTag(NamedTextColor.DARK_PURPLE.asHexString()))
-            .replace("&6", convertToTag(NamedTextColor.GOLD.asHexString()))
-            .replace("&7", convertToTag(NamedTextColor.GRAY.asHexString()))
-            .replace("&8", convertToTag(NamedTextColor.DARK_GRAY.asHexString()))
-            .replace("&9", convertToTag(NamedTextColor.BLUE.asHexString()))
-            .replace("&a", convertToTag(NamedTextColor.GREEN.asHexString()))
-            .replace("&b", convertToTag(NamedTextColor.AQUA.asHexString()))
-            .replace("&c", convertToTag(NamedTextColor.RED.asHexString()))
-            .replace("&d", convertToTag(NamedTextColor.LIGHT_PURPLE.asHexString()))
-            .replace("&e", convertToTag(NamedTextColor.YELLOW.asHexString()))
-            .replace("&f", convertToTag(NamedTextColor.WHITE.asHexString()))
-            .replace("&k", convertToTag("obfuscated"))
-            .replace("&l", convertToTag("bold"))
-            .replace("&m", convertToTag("strikethrough"))
-            .replace("&n", convertToTag("underlined"))
-            .replace("&o", convertToTag("italic"))
-            .replace("&r", convertToTag("reset"))
-            .replace("\\n", convertToTag("newline"))
+                .replace('§', '&')
+                .replace("&0", convertToTag(NamedTextColor.BLACK.asHexString()))
+                .replace("&1", convertToTag(NamedTextColor.DARK_BLUE.asHexString()))
+                .replace("&2", convertToTag(NamedTextColor.DARK_GREEN.asHexString()))
+                .replace("&3", convertToTag(NamedTextColor.DARK_AQUA.asHexString()))
+                .replace("&4", convertToTag(NamedTextColor.DARK_RED.asHexString()))
+                .replace("&5", convertToTag(NamedTextColor.DARK_PURPLE.asHexString()))
+                .replace("&6", convertToTag(NamedTextColor.GOLD.asHexString()))
+                .replace("&7", convertToTag(NamedTextColor.GRAY.asHexString()))
+                .replace("&8", convertToTag(NamedTextColor.DARK_GRAY.asHexString()))
+                .replace("&9", convertToTag(NamedTextColor.BLUE.asHexString()))
+                .replace("&a", convertToTag(NamedTextColor.GREEN.asHexString()))
+                .replace("&b", convertToTag(NamedTextColor.AQUA.asHexString()))
+                .replace("&c", convertToTag(NamedTextColor.RED.asHexString()))
+                .replace("&d", convertToTag(NamedTextColor.LIGHT_PURPLE.asHexString()))
+                .replace("&e", convertToTag(NamedTextColor.YELLOW.asHexString()))
+                .replace("&f", convertToTag(NamedTextColor.WHITE.asHexString()))
+                .replace("&k", convertToTag("obfuscated"))
+                .replace("&l", convertToTag("bold"))
+                .replace("&m", convertToTag("strikethrough"))
+                .replace("&n", convertToTag("underlined"))
+                .replace("&o", convertToTag("italic"))
+                .replace("&r", convertToTag("reset"))
+                .replace("\\n", convertToTag("newline"))
 
-            // "&#FFC0CBHello! -> <#FFC0CB>Hello!
-            .replaceAll("&#([A-Fa-f0-9]{6})", "<#$1>");
+                // "&#FFC0CBHello! -> <#FFC0CB>Hello!
+                .replaceAll("&#([A-Fa-f0-9]{6})", "<#$1>");
     }
 
     private static String replaceEssentialsColorCodes(String str) {
@@ -82,8 +86,8 @@ public class MessageHandler {
 
         while (matcher.find()) {
             String hexColor = matcher.group(0)
-                .replace("§x", "")
-                .replace("§", "");
+                    .replace("§x", "")
+                    .replace("§", "");
             matcher.appendReplacement(result, "&#" + hexColor);
         }
 
@@ -96,19 +100,23 @@ public class MessageHandler {
         return "<" + str + ">";
     }
 
-    public static Component deserialize(String str) {
-        return deserialize(str, null);
+    public static Component deserialize(String str, Collection<TagResolver> dynamicTags) {
+        return deserialize(str, dynamicTags, null);
     }
 
-    public static Component deserialize(String str, CorePlayer parseTarget) {
-        if (miniPlaceholders != null) {
-            if (parseTarget == null) {
-                return miniMessage.deserialize(translateLegacyCodes(str), miniPlaceholders.getGlobalResolver());
-            } else {
-                return miniMessage.deserialize(translateLegacyCodes(str), miniPlaceholders.getGlobalResolver(), miniPlaceholders.getAudienceResolver(parseTarget.getAudience()));
-            }
+    public static Component deserialize(String str, Collection<TagResolver> dynamicTags, CoreCommandSender parseTarget) {
+        val msg = translateLegacyCodes(str);
+        if (miniPlaceholders == null) {
+            return miniMessage.deserialize(msg, dynamicTags.toArray(new TagResolver[0]));
         }
-        return miniMessage.deserialize(translateLegacyCodes(str));
+
+        if (!(parseTarget instanceof CorePlayer player)) {
+            dynamicTags.add(miniPlaceholders.getGlobalResolver());
+            return miniMessage.deserialize(msg, dynamicTags.toArray(new TagResolver[0]));
+        }
+
+        dynamicTags.addAll(List.of(miniPlaceholders.getAudienceResolver(), miniPlaceholders.getGlobalResolver()));
+        return miniMessage.deserialize(msg, player.getAudience(), dynamicTags.toArray(new TagResolver[0]));
     }
 
     public static String serialize(Component component) {
@@ -120,80 +128,41 @@ public class MessageHandler {
             luckPerms = LuckPermsProvider.get();
             log("Successfully hooked into LuckPerms!");
         } catch (IllegalStateException | NoClassDefFoundError e) {
-            NetworkJoinMessagesCore.getInstance().getPlugin().getCoreLogger().warn("Could not find LuckPerms. Corresponding placeholders will be unavailable.");
+            Core.getInstance().getPlugin().getCoreLogger()
+                    .warn("Could not find LuckPerms. Corresponding placeholders will be unavailable.");
         }
 
         try {
             placeholderAPI = PlaceholderAPI.createInstance();
             log("Successfully hooked into PAPIProxyBridge!");
         } catch (NoClassDefFoundError e) {
-            NetworkJoinMessagesCore.getInstance().getPlugin().getCoreLogger().warn("Could not find PAPIProxyBridge. Corresponding placeholders will be unavailable.");
+            Core.getInstance().getPlugin().getCoreLogger()
+                    .warn("Could not find PAPIProxyBridge. Corresponding placeholders will be unavailable.");
         }
 
-        if (NetworkJoinMessagesCore.getInstance().getPlugin().isPluginLoaded("MiniPlaceholders")) {
+        if (Core.getInstance().getPlugin().isPluginLoaded("MiniPlaceholders")) {
             miniPlaceholders = new MiniPlaceholdersHook();
             log("Successfully hooked into MiniPlaceholders!");
         }
     }
 
-    public static String sanitize(String str) {
-        return stripColor(deserialize(str));
+    public static String sanitize(String str, Collection<TagResolver> dynamicTags) {
+        return stripColor(deserialize(str, dynamicTags));
     }
 
     public static String stripColor(Component component) {
         return PlainTextComponentSerializer.plainText().serialize(component);
     }
 
-    String SwapServerMessage = "";
-    String FirstJoinNetworkMessage = "";
-    String JoinNetworkMessage = "";
-    String LeaveNetworkMessage = "";
+    public void parsePlaceholdersAndThen(@NotNull String message,
+                                         @NotNull Collection<TagResolver> dynamicTags,
+                                         @NotNull CorePlayer parseTarget,
+                                         Consumer<String> then) {
 
-    List<String> swapMessages = new ArrayList<>();
-    List<String> firstJoinMessages = new ArrayList<>();
-    List<String> joinMessages = new ArrayList<>();
-    List<String> leaveMessages = new ArrayList<>();
-
-    HashMap<String, String> serverNames;
-
-    public void setupConfigMessages() {
-        YamlDocument config = ConfigManager.getPluginConfig();
-        SwapServerMessage = config.getString("Messages.SwapServerMessage", "");
-        FirstJoinNetworkMessage = config.getString("Messages.FirstJoinNetworkMessage", "");
-        JoinNetworkMessage = config.getString("Messages.JoinNetworkMessage", "");
-        LeaveNetworkMessage = config.getString("Messages.LeaveNetworkMessage", "");
-
-        swapMessages = config.getStringList("Messages.SwapServerMessages");
-        firstJoinMessages = config.getStringList("Messages.FirstJoinNetworkMessages");
-        joinMessages = config.getStringList("Messages.JoinNetworkMessages");
-        leaveMessages = config.getStringList("Messages.LeaveNetworkMessages");
-
-        HashMap<String, String> serverNames = new HashMap<String, String>();
-
-        for (String serverKey : config.getSection("Servers").getRoutesAsStrings(false)) {
-            serverNames.put(
-                    serverKey.toLowerCase(),
-                    config.getString("Servers." + serverKey, serverKey)
-            );
-        }
-
-        this.serverNames = serverNames;
-    }
-
-    public String getServerDisplayName(String serverName) {
-        String name = serverName;
-        if (serverNames != null) {
-            if (serverNames.containsKey(serverName.toLowerCase())) {
-                name = serverNames.get(serverName.toLowerCase());
-            }
-        }
-        return name;
-    }
-
-    public void parsePlaceholdersAndThen(@NotNull String message, @NotNull CorePlayer parseTarget, Consumer<String> then) {
         if (miniPlaceholders != null) {
-            message = serialize(deserialize(message, parseTarget));
+            message = serialize(deserialize(message, dynamicTags, parseTarget));
         }
+
         if (placeholderAPI != null) {
             placeholderAPI.formatPlaceholders(message, parseTarget.getUniqueId()).thenAccept(then);
         } else {
@@ -203,191 +172,126 @@ public class MessageHandler {
 
     /**
      * Sends a message to the specified command sender.
-     * If the command sender is a CorePlayer object
-     * then it will be used to parse PAPI and MiniPlaceholders.
-     * Designed for self invoked messages such as command responses.
-     * @param sender The CoreCommandSender that will receive the message
-     * @param message The message to be sent
-     */
-    public void sendMessage(CoreCommandSender sender, String message) {
-        if (sender instanceof CorePlayer parseTarget) {
-            sendMessage(sender, message, parseTarget);
-        } else {
-            sendMessage(sender, message, null);
-        }
-    }
-
-    /**
-     * Sends a message to the specified command sender.
      * Parses PAPI and MiniPlaceholders against the specified parse target
      * Designed for broadcast messages.
-     * @param sender The CoreCommandSender that will receive the message
-     * @param message The message to be sent
-     * @param parseTarget The CorePlayer that will be the target for PAPI and MiniPlaceholders
+     *
+     * @param receiver The CoreCommandSender that will receive the message
+     * @param type     The message to be sent
+     * @param context  The CorePlayer that will be the target for PAPI and
+     *                 MiniPlaceholders
      */
-    public void sendMessage(CoreCommandSender sender, String message, CorePlayer parseTarget) {
-        if (parseTarget != null) {
-            parsePlaceholdersAndThen(message, parseTarget, formatted -> {
-                sender.sendMessage(deserialize(formatted));
-            });
-            return;
+    public void sendMessage(CoreCommandSender receiver, MessageType type, MessageContext context) {
+        val target = context.getTarget();
+        val translation = TranslationManager.getInstance().getTranslation(context.getTarget());
+        val silentPrefix = context.isSilent() ? translation.getSilentPrefix() : "";
+        val text = translation.getMessageByKey(type);
+        val tags = getTagResolversByMessageKey(type, context);
+
+        if (target instanceof CorePlayer player) {
+            parsePlaceholdersAndThen(silentPrefix + text, tags, player,
+                    formatted -> receiver.sendMessage(deserialize(formatted, List.of())));
+        } else {
+            receiver.sendMessage(deserialize(text, tags));
         }
-        sender.sendMessage(deserialize(message));
     }
 
     /**
      * Send a message globally, based on the players current server.
-     * @param text - The text to be displayed
-     * @param type - What type of message should be sent (switch/join/leave)
-     * @param player - The player to fetch the server from.
+     *
+     * @param type    - What type of message should be sent (switch/join/leave)
+     * @param context - The player to fetch the server from.
      */
-    public void broadcastMessage(String text, String type, CorePlayer player) {
-        if (player.getCurrentServer() == null) {
-            NetworkJoinMessagesCore.getInstance().getPlugin().getCoreLogger().warn(
-                "Broadcast message of type: '" + type + "' for player: " + player.getName() + " failed to parse server name placeholders as " + player.getName() + "'s current server returned null."
-            );
-        }
-        broadcastMessage(text, type, player.getCurrentServer() == null ? "???" : player.getCurrentServer().getName(), "???", player);
-    }
+    public void broadcastMessage(MessageType type, MessageContext context) {
+        val targetName = Optional.ofNullable(context.getTarget()).map(CoreCommandSender::getName).orElse("");
+        val currentServer = context.getTarget() instanceof CorePlayer player ? player.getCurrentServer() : null;
 
-    public void broadcastMessage(String text, String type, String from, String to, CorePlayer parseTarget) {
-        List<CorePlayer> receivers = new ArrayList<>();
-        if (type.equalsIgnoreCase("switch")) {
-            receivers.addAll(Storage.getInstance().getSwitchMessageReceivers(to, from));
-        } else if (type.equalsIgnoreCase("first-join")) {
-            receivers.addAll(Storage.getInstance().getFirstJoinMessageReceivers(from));
-        } else if (type.equalsIgnoreCase("join")) {
-            receivers.addAll(Storage.getInstance().getJoinMessageReceivers(from));
-        } else if (type.equalsIgnoreCase("leave")) {
-            receivers.addAll(Storage.getInstance().getLeaveMessageReceivers(from));
-        } else {
-            receivers.addAll(NetworkJoinMessagesCore.getInstance().getPlugin().getAllPlayers());
+        if (currentServer == null) {
+            Core.getInstance().getPlugin().getCoreLogger()
+                    .warn("Broadcast message of type: '" + type + "' for player: " + targetName
+                            + " failed to parse server name placeholders as " + targetName
+                            + "'s current server returned null.");
         }
+
+        val to = context.getServerTo();
+        val from = Optional.ofNullable(currentServer)
+                .map(CoreBackendServer::getName)
+                .orElse("???");
+
+        val receivers = switch (type) {
+            case NETWORK_SERVER_SWAP -> Storage.getInstance().getSwitchMessageReceivers(to, from);
+            case NETWORK_FIRST_JOIN -> Storage.getInstance().getFirstJoinMessageReceivers(from);
+            case NETWORK_JOIN -> Storage.getInstance().getJoinMessageReceivers(from);
+            case NETWORK_QUIT -> Storage.getInstance().getLeaveMessageReceivers(from);
+            default -> Core.getInstance().getPlugin().getAllPlayers();
+        };
 
         // Send message to console
-        sendMessage(NetworkJoinMessagesCore.getInstance().getPlugin().getConsole(), text, parseTarget);
+        sendMessage(Core.getInstance().getPlugin().getConsole(), type, context);
 
-        List<UUID> ignorePlayers = Storage.getInstance().getIgnorePlayers(type.equalsIgnoreCase("first-join") ? "join" : type);
+        val ignorePlayers = Storage.getInstance().getIgnorePlayers(type);
         ignorePlayers.addAll(Storage.getInstance().getIgnoredServerPlayers(type));
 
-        for (CorePlayer player : receivers) {
+        for (val player : receivers) {
             if (ignorePlayers.contains(player.getUniqueId())) {
                 continue;
             }
-            sendMessage(player, text, parseTarget);
+            sendMessage(player, type, context);
         }
     }
 
-    public String getFirstJoinNetworkMessage() {
-        if (!FirstJoinNetworkMessage.isEmpty()) {
-            return FirstJoinNetworkMessage;
-        }
-        return getRandomMessage(firstJoinMessages);
-    }
-    public String getJoinNetworkMessage() {
-        if (!JoinNetworkMessage.isEmpty()) {
-            return JoinNetworkMessage;
-        }
-        return getRandomMessage(joinMessages);
-    }
-
-    public String getLeaveNetworkMessage() {
-        if (!LeaveNetworkMessage.isEmpty()) {
-            return LeaveNetworkMessage;
-        }
-        return getRandomMessage(leaveMessages);
-    }
-
-    public String getSwapServerMessage() {
-        if (!SwapServerMessage.isEmpty()) {
-            return SwapServerMessage;
-        }
-        return getRandomMessage(swapMessages);
-    }
-
-    private String getRandomMessage(List<String> messageList) {
-        if (messageList.isEmpty()) {
-            return "";
-        } else if (messageList.size() == 1) {
-            return messageList.get(0);
-        }
-        Random random = new Random();
-        int randomIndex = random.nextInt(messageList.size());
-        return messageList.get(randomIndex);
-    }
-
-    public List<String> getServerNames() {
-        if (serverNames != null) {
-            return List.of(serverNames.keySet().toArray(new String[0]));
-        }
-        return null;
-    }
-
-    public String getServerPlayerCount(CorePlayer player, boolean leaving) {
+    public String getServerPlayerCount(@NotNull CorePlayer player, boolean leaving) {
         if (player.getCurrentServer() != null) {
-            return getServerPlayerCount(
-                player.getCurrentServer(),
-                leaving,
-                player
-            );
+            return getServerPlayerCount(player.getCurrentServer(), leaving, player);
         }
         return "?";
     }
 
-    public String getServerPlayerCount(
-        String serverName,
-        boolean leaving,
-        CorePlayer player
-    ) {
+    public String getServerPlayerCount(@Nullable String serverName, boolean leaving, @Nullable CorePlayer player) {
         return getServerPlayerCount(
-            NetworkJoinMessagesCore.getInstance().getPlugin().getServer(serverName),
-            leaving,
-            player
-        );
+                Core.getInstance().getPlugin().getServer(serverName),
+                leaving,
+                player);
     }
 
-    public String getServerPlayerCount(
-        CoreBackendServer backendServer,
-        boolean leaving,
-        CorePlayer player
-    ) {
-        String serverPlayerCount = "?";
-        if (backendServer != null) {
-            List<CorePlayer> players = backendServer.getPlayersConnected();
-
-            PremiumVanish premiumVanish = NetworkJoinMessagesCore.getInstance().getPlugin().getVanishAPI();
-
-            if (premiumVanish != null && ConfigManager.getPluginConfig()
-                .getBoolean("OtherPlugins.PremiumVanish.RemoveVanishedPlayersFromPlayerCount")) {
-                List<UUID> vanishedPlayers = premiumVanish.getInvisiblePlayers();
-                // Filter out vanished players
-                players = players.stream().filter(corePlayer -> !vanishedPlayers.contains(corePlayer.getUniqueId())).collect(Collectors.toList());
-            }
-
-            int count = players.size();
-
-            if (player != null && leaving) {
-                if (players.stream().anyMatch(corePlayer -> corePlayer.getUniqueId().equals(player.getUniqueId()))) {
-                    count--;
-                }
-            }
-
-            serverPlayerCount = count + "";
+    public String getServerPlayerCount(@Nullable CoreBackendServer backendServer,
+                                       boolean leaving, @Nullable CorePlayer player) {
+        if (backendServer == null) {
+            return "?";
         }
-        return serverPlayerCount;
+
+        val players = new ArrayList<CorePlayer>();
+        val premiumVanish = Core.getInstance().getPlugin().getVanishAPI();
+
+        if (premiumVanish != null && ConfigManager.getPluginConfig()
+                .getBoolean("OtherPlugins.PremiumVanish.RemoveVanishedPlayersFromPlayerCount")) {
+            val vanishedPlayers = premiumVanish.getInvisiblePlayers();
+            // Filter out vanished players
+            players.addAll(backendServer.getPlayersConnected().stream()
+                    .filter(corePlayer -> !vanishedPlayers.contains(corePlayer.getUniqueId()))
+                    .toList());
+        }
+
+        int count = players.size();
+        if (player != null && leaving) {
+            if (players.stream().anyMatch(corePlayer -> corePlayer.getUniqueId().equals(player.getUniqueId()))) {
+                count--;
+            }
+        }
+
+        return String.valueOf(count);
     }
 
     public String getNetworkPlayerCount(CorePlayer player, Boolean leaving) {
-        Collection<CorePlayer> players = NetworkJoinMessagesCore.getInstance()
-            .getPlugin()
-            .getAllPlayers();
+        val players = Core.getInstance()
+                .getPlugin()
+                .getAllPlayers();
         int count = players.size();
 
-        PremiumVanish premiumVanish = NetworkJoinMessagesCore.getInstance().getPlugin().getVanishAPI();
+        val premiumVanish = Core.getInstance().getPlugin().getVanishAPI();
 
         boolean vanished = false;
         if (premiumVanish != null && ConfigManager.getPluginConfig()
-            .getBoolean("OtherPlugins.PremiumVanish.RemoveVanishedPlayersFromPlayerCount")) {
+                .getBoolean("OtherPlugins.PremiumVanish.RemoveVanishedPlayersFromPlayerCount")) {
             count -= premiumVanish.getInvisiblePlayers().size();
             if (player != null) {
                 vanished = premiumVanish.isVanished(player.getUniqueId());
@@ -395,82 +299,120 @@ public class MessageHandler {
         }
 
         if (player != null && !vanished && leaving) {
-            if (players.stream().map(CorePlayer::getUniqueId).collect(Collectors.toList()).contains(player.getUniqueId())) {
+            if (players.stream().map(CorePlayer::getUniqueId).toList()
+                    .contains(player.getUniqueId())) {
                 count--;
             }
         }
         return count + "";
     }
 
-    public String handleLpPlaceholders(String str, CorePlayer player) {
-        if (luckPerms == null) return str;
-        User lpUser = luckPerms.getUserManager().getUser(player.getUniqueId());
-        String prefix = "";
-        String suffix = "";
+    public List<TagResolver> handleLpPlaceholders(@NotNull CorePlayer player) {
+        if (luckPerms == null) {
+            return new ArrayList<>();
+        }
+
+        val lpUser = luckPerms.getUserManager().getUser(player.getUniqueId());
+        var prefix = "";
+        var suffix = "";
+
         if (lpUser != null) {
             if (lpUser.getCachedData().getMetaData().getPrefix() != null) {
                 prefix = lpUser.getCachedData().getMetaData().getPrefix();
             }
+
             if (lpUser.getCachedData().getMetaData().getSuffix() != null) {
                 suffix = lpUser.getCachedData().getMetaData().getSuffix();
             }
         }
-        return str
-                .replace("%player_prefix%", prefix)
-                .replace("%player_suffix%", suffix);
+
+        return List.of(
+                Placeholder.component("player_prefix", Component.text(prefix)),
+                Placeholder.component("player_suffix", Component.text(suffix))
+        );
     }
 
-    public String formatMessage(String msg, CorePlayer player) {
-        String serverName = player.getCurrentServer() != null
-                ? getServerDisplayName(player.getCurrentServer().getName())
-                : "???";
-        return handleLpPlaceholders(msg, player)
-                .replace("%player%", player.getName())
-                .replace("%displayname%", player.getName())
-                .replace("%server_name%", serverName)
-                .replace("%server_name_clean%", sanitize(serverName));
+    private List<TagResolver> getTagResolversByMessageKey(MessageType key, MessageContext context) {
+        if (!(context instanceof CorePlayer player)) {
+            return new ArrayList<>();
+        }
+
+        return switch (key) {
+            case NETWORK_JOIN -> getNetworkJoinTags(player);
+            case NETWORK_FIRST_JOIN -> getNetworkFirstJoinTags(player);
+            case NETWORK_SERVER_SWAP -> getNetworkSwapTags(player, context.getServerFrom(), context.getServerTo());
+            case NETWORK_QUIT -> getNetworkLeaveTags(player);
+            default -> getCommonTags(player);
+        };
     }
 
-    public String parseSwitchMessage(CorePlayer player, String fromName, String toName) {
-        String from = getServerDisplayName(fromName);
-        String to = getServerDisplayName(toName);
-        return formatMessage(
-                getSwapServerMessage()
-                    .replace("%to%", to)
-                    .replace("%to_clean%", sanitize(to))
-                    .replace("%from%", from)
-                    .replace("%from_clean%", sanitize(from))
-                    .replace("%playercount_from%", getServerPlayerCount(fromName, true, player))
-                    .replace("%playercount_to%", getServerPlayerCount(toName, false, player))
-                    .replace("%playercount_network%", getNetworkPlayerCount(player, false))
-                , player);
+    private List<TagResolver> getCommonTags(CorePlayer player) {
+        val serverName = Optional.ofNullable(player.getCurrentServer())
+                .map(CoreBackendServer::getName)
+                .map(String::toLowerCase)
+                .map(name -> (Component) Component.translatable("server." + name + ".name"))
+                .orElseGet(() -> Component.text("???"));
+        val tags = new ArrayList<>(handleLpPlaceholders(player));
+        tags.addAll(List.of(
+                Placeholder.component("player", Component.text(player.getName())),
+                Placeholder.component("display_name", Component.text(player.getName())),
+                Placeholder.component("server_name", serverName)
+        ));
+        return tags;
     }
 
-    public String formatFirstJoinMessage(CorePlayer player) {
-        return formatMessage(
-            getFirstJoinNetworkMessage()
-                .replace("%playercount_server%", getServerPlayerCount(player, false))
-                .replace("%playercount_network%", getNetworkPlayerCount(player, false))
-            , player);
+    public List<TagResolver> getNetworkSwapTags(CorePlayer player, String fromName, String toName) {
+        val translation = TranslationManager.getInstance().getTranslation(player);
+        val toServerPlayerCount = getServerPlayerCount(toName, false, player);
+        val fromServerPlayerCount = getServerPlayerCount(fromName, false, player);
+        val networkPlayerCount = getNetworkPlayerCount(player, false);
+        val toServerName = translation.getServerDisplayName(toName);
+        val fromServerName = translation.getServerDisplayName(fromName);
+        val tags = new ArrayList<>(getCommonTags(player));
+        tags.addAll(List.of(
+                Placeholder.component("server_to", Component.text(toServerName)),
+                Placeholder.component("server_from", Component.text(fromServerName)),
+                Placeholder.component("player_count_server_to", Component.text(toServerPlayerCount)),
+                Placeholder.component("player_count_server_from", Component.text(fromServerPlayerCount)),
+                Placeholder.component("player_count_network", Component.text(networkPlayerCount))
+        ));
+        return tags;
     }
 
-    public String formatJoinMessage(CorePlayer player) {
-        return formatMessage(
-                getJoinNetworkMessage()
-                    .replace("%playercount_server%", getServerPlayerCount(player, false))
-                    .replace("%playercount_network%", getNetworkPlayerCount(player, false))
-                , player);
+    public List<TagResolver> getNetworkFirstJoinTags(CorePlayer player) {
+        val serverPlayerCount = getServerPlayerCount(player, false);
+        val networkPlayerCount = getNetworkPlayerCount(player, false);
+        val tags = new ArrayList<>(getCommonTags(player));
+        tags.addAll(List.of(
+                Placeholder.component("player_count_server", Component.text(serverPlayerCount)),
+                Placeholder.component("player_count_network", Component.text(networkPlayerCount))
+        ));
+        return tags;
     }
 
-    public String formatQuitMessage(CorePlayer player) {
-        return formatMessage(
-                getLeaveNetworkMessage()
-                        .replace("%playercount_server%", getServerPlayerCount(player, true))
-                        .replace("%playercount_network%", getNetworkPlayerCount(player, true))
-                , player);
+    public List<TagResolver> getNetworkJoinTags(CorePlayer player) {
+        val serverPlayerCount = getServerPlayerCount(player, false);
+        val networkPlayerCount = getNetworkPlayerCount(player, false);
+        val tags = new ArrayList<>(getCommonTags(player));
+        tags.addAll(List.of(
+                Placeholder.component("player_count_server", Component.text(serverPlayerCount)),
+                Placeholder.component("player_count_network", Component.text(networkPlayerCount))
+        ));
+        return tags;
+    }
+
+    public List<TagResolver> getNetworkLeaveTags(CorePlayer player) {
+        val serverPlayerCount = getServerPlayerCount(player, true);
+        val networkPlayerCount = getNetworkPlayerCount(player, true);
+        val tags = new ArrayList<>(getCommonTags(player));
+        tags.addAll(List.of(
+                Placeholder.component("player_count_server", Component.text(serverPlayerCount)),
+                Placeholder.component("player_count_network", Component.text(networkPlayerCount))
+        ));
+        return tags;
     }
 
     public void log(String string) {
-        NetworkJoinMessagesCore.getInstance().getPlugin().getCoreLogger().info(string);
+        Core.getInstance().getPlugin().getCoreLogger().info(string);
     }
 }

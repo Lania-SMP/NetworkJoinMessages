@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.util.Properties;
 
 public class DriverShim implements Driver {
+
     private final Driver driver;
 
     public DriverShim(Driver d) {

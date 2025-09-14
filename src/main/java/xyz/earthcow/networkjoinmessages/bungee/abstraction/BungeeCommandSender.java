@@ -5,11 +5,17 @@ import net.md_5.bungee.api.ChatColor;
 import net.md_5.bungee.api.CommandSender;
 import net.md_5.bungee.api.chat.TextComponent;
 import net.md_5.bungee.api.connection.ProxiedPlayer;
+import org.jetbrains.annotations.Nullable;
 import xyz.earthcow.networkjoinmessages.bungee.general.BungeeMain;
 import xyz.earthcow.networkjoinmessages.common.abstraction.CoreCommandSender;
+import xyz.earthcow.networkjoinmessages.common.config.ConfigManager;
+
+import java.util.Locale;
 
 public class BungeeCommandSender implements CoreCommandSender {
+
     private final CommandSender source;
+
     public BungeeCommandSender(CommandSender bungeeCommandSource) {
         this.source = bungeeCommandSource;
     }
@@ -38,5 +44,13 @@ public class BungeeCommandSender implements CoreCommandSender {
     @Override
     public boolean hasPermission(String permission) {
         return source.hasPermission(permission);
+    }
+
+    @Override
+    public @Nullable Locale getEffectiveLocale() {
+        if (source instanceof  ProxiedPlayer player) {
+            return player.getLocale();
+        }
+        return ConfigManager.getDefaultLocale();
     }
 }

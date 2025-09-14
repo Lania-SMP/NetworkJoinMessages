@@ -1,8 +1,11 @@
 package xyz.earthcow.networkjoinmessages.common.general;
 
+import lombok.val;
 import xyz.earthcow.networkjoinmessages.common.abstraction.CoreBackendServer;
 import xyz.earthcow.networkjoinmessages.common.abstraction.CorePlayer;
+import xyz.earthcow.networkjoinmessages.common.config.ConfigManager;
 import xyz.earthcow.networkjoinmessages.common.util.MessageHandler;
+import xyz.earthcow.networkjoinmessages.common.util.MessageType;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -55,6 +58,7 @@ public class Storage {
 
     /**
      * Get current instance. Make new if there is none.
+     *
      * @return instance of the storage.
      */
     public static Storage getInstance() {
@@ -73,8 +77,8 @@ public class Storage {
                 .getPluginConfig()
                 .getBoolean("Settings.SwapServerMessageEnabled");
         this.FirstJoinNetworkMessageEnabled = ConfigManager
-            .getPluginConfig()
-            .getBoolean("Settings.FirstJoinNetworkMessageEnabled");
+                .getPluginConfig()
+                .getBoolean("Settings.FirstJoinNetworkMessageEnabled");
         this.JoinNetworkMessageEnabled = ConfigManager
                 .getPluginConfig()
                 .getBoolean("Settings.JoinNetworkMessageEnabled");
@@ -96,11 +100,11 @@ public class Storage {
                 .getBoolean("Settings.SwapServerMessageViewableBy.OtherServer");
 
         this.FirstJoinViewableByJoined = ConfigManager
-            .getPluginConfig()
-            .getBoolean("Settings.FirstJoinNetworkMessageViewableBy.ServerJoined");
+                .getPluginConfig()
+                .getBoolean("Settings.FirstJoinNetworkMessageViewableBy.ServerJoined");
         this.FirstJoinViewableByOther = ConfigManager
-            .getPluginConfig()
-            .getBoolean("Settings.FirstJoinNetworkMessageViewableBy.OtherServer");
+                .getPluginConfig()
+                .getBoolean("Settings.FirstJoinNetworkMessageViewableBy.OtherServer");
 
         this.JoinViewableByJoined = ConfigManager
                 .getPluginConfig()
@@ -129,8 +133,8 @@ public class Storage {
                 .toUpperCase();
 
         this.ServerFirstJoinMessageDisabled = ConfigManager
-            .getPluginConfig()
-            .getStringList("Settings.IgnoreFirstJoinMessagesList");
+                .getPluginConfig()
+                .getStringList("Settings.IgnoreFirstJoinMessagesList");
         this.ServerJoinMessageDisabled = ConfigManager
                 .getPluginConfig()
                 .getStringList("Settings.IgnoreJoinMessagesList");
@@ -139,14 +143,14 @@ public class Storage {
                 .getStringList("Settings.IgnoreLeaveMessagesList");
 
         this.shouldSuppressLimboSwap = ConfigManager
-            .getPluginConfig()
-            .getBoolean("OtherPlugins.LimboAPI.SuppressSwapMessages");
+                .getPluginConfig()
+                .getBoolean("OtherPlugins.LimboAPI.SuppressSwapMessages");
         this.shouldSuppressLimboJoin = ConfigManager
-            .getPluginConfig()
-            .getBoolean("OtherPlugins.LimboAPI.SuppressJoinMessages");
+                .getPluginConfig()
+                .getBoolean("OtherPlugins.LimboAPI.SuppressJoinMessages");
         this.shouldSuppressLimboLeave = ConfigManager
-            .getPluginConfig()
-            .getBoolean("OtherPlugins.LimboAPI.SuppressLeaveMessages");
+                .getPluginConfig()
+                .getBoolean("OtherPlugins.LimboAPI.SuppressLeaveMessages");
 
         //Verify Swap Server Message
         switch (SwapServerMessageRequires) {
@@ -193,7 +197,7 @@ public class Storage {
                 return messageState.get(p.getUniqueId());
             } else {
                 boolean state = ConfigManager.getPluginConfig()
-                    .getBoolean("Settings.SilentJoinDefaultState");
+                        .getBoolean("Settings.SilentJoinDefaultState");
                 messageState.put(p.getUniqueId(), state);
                 return state;
             }
@@ -294,17 +298,13 @@ public class Storage {
         }
     }
 
-    public List<UUID> getIgnorePlayers(String type) {
-        switch (type) {
-            case "join":
-                return noJoinMessage;
-            case "leave":
-                return noLeaveMessage;
-            case "switch":
-                return noSwitchMessage;
-            default:
-                return new ArrayList<UUID>();
-        }
+    public List<UUID> getIgnorePlayers(MessageType type) {
+        return switch (type) {
+            case NETWORK_FIRST_JOIN, NETWORK_JOIN -> noJoinMessage;
+            case NETWORK_QUIT -> noLeaveMessage;
+            case NETWORK_SERVER_SWAP -> noSwitchMessage;
+            default -> new ArrayList<>();
+        };
     }
 
     public List<CorePlayer> getSwitchMessageReceivers(String to, String from) {
@@ -312,14 +312,14 @@ public class Storage {
         //If all are true, add all players:
         if (SwapViewableByJoined && SwapViewableByLeft && SwapViewableByOther) {
             receivers.addAll(
-                NetworkJoinMessagesCore.getInstance().getPlugin().getAllPlayers()
+                    Core.getInstance().getPlugin().getAllPlayers()
             );
             return receivers;
         }
         //Other server is true, but atleast one of the to or from are set to false:
         else if (SwapViewableByOther) {
             receivers.addAll(
-                NetworkJoinMessagesCore.getInstance().getPlugin().getAllPlayers()
+                    Core.getInstance().getPlugin().getAllPlayers()
             );
             //Players on the connected server is not allowed to see. Remove them all.
             if (!SwapViewableByJoined) {
@@ -349,14 +349,14 @@ public class Storage {
         //If all are true, add all players:
         if (FirstJoinViewableByJoined && FirstJoinViewableByOther) {
             receivers.addAll(
-                NetworkJoinMessagesCore.getInstance().getPlugin().getAllPlayers()
+                    Core.getInstance().getPlugin().getAllPlayers()
             );
             return receivers;
         }
         //Other server is true, but atleast one of the to or from are set to false:
         else if (FirstJoinViewableByOther) {
             receivers.addAll(
-                NetworkJoinMessagesCore.getInstance().getPlugin().getAllPlayers()
+                    Core.getInstance().getPlugin().getAllPlayers()
             );
             receivers.removeAll(getServerPlayers(server));
             return receivers;
@@ -373,14 +373,14 @@ public class Storage {
         //If all are true, add all players:
         if (JoinViewableByJoined && JoinViewableByOther) {
             receivers.addAll(
-                NetworkJoinMessagesCore.getInstance().getPlugin().getAllPlayers()
+                    Core.getInstance().getPlugin().getAllPlayers()
             );
             return receivers;
         }
         //Other server is true, but atleast one of the to or from are set to false:
         else if (JoinViewableByOther) {
             receivers.addAll(
-                NetworkJoinMessagesCore.getInstance().getPlugin().getAllPlayers()
+                    Core.getInstance().getPlugin().getAllPlayers()
             );
             receivers.removeAll(getServerPlayers(server));
             return receivers;
@@ -397,14 +397,14 @@ public class Storage {
         //If all are true, add all players:
         if (LeftViewableByLeft && LeftViewableByOther) {
             receivers.addAll(
-                NetworkJoinMessagesCore.getInstance().getPlugin().getAllPlayers()
+                    Core.getInstance().getPlugin().getAllPlayers()
             );
             return receivers;
         }
         //Other server is true, but atleast one of the to or from are set to false:
         else if (LeftViewableByOther) {
             receivers.addAll(
-                NetworkJoinMessagesCore.getInstance().getPlugin().getAllPlayers()
+                    Core.getInstance().getPlugin().getAllPlayers()
             );
             receivers.removeAll(getServerPlayers(server));
             return receivers;
@@ -417,9 +417,9 @@ public class Storage {
     }
 
     public List<CorePlayer> getServerPlayers(String serverName) {
-        CoreBackendServer backendServer = NetworkJoinMessagesCore.getInstance()
-            .getPlugin()
-            .getServer(serverName);
+        CoreBackendServer backendServer = Core.getInstance()
+                .getPlugin()
+                .getServer(serverName);
         if (backendServer == null) {
             return new ArrayList<>();
         }
@@ -429,32 +429,32 @@ public class Storage {
     public boolean blacklistCheck(CorePlayer player) {
         if (player.getCurrentServer() == null) {
             MessageHandler.getInstance()
-                .log(
-                    "Warning: Server of " +
-                    player.getName() +
-                    " came back as Null. Blackisted Server check failed. #01"
-                );
+                    .log(
+                            "Warning: Server of " +
+                                    player.getName() +
+                                    " came back as Null. Blackisted Server check failed. #01"
+                    );
             return false;
         }
         String server = player
-            .getCurrentServer()
-            .getName();
+                .getCurrentServer()
+                .getName();
         //Null check because of Geyser issues.
         if (server == null) {
             MessageHandler.getInstance()
-                .log(
-                    "Warning: Server of " +
-                    player.getName() +
-                    " came back as Null. Blackisted Server check failed. #02"
-                );
+                    .log(
+                            "Warning: Server of " +
+                                    player.getName() +
+                                    " came back as Null. Blackisted Server check failed. #02"
+                    );
             return false;
         }
 
         if (BlacklistedServers == null) {
             MessageHandler.getInstance()
-                .log(
-                    "Warning: Blacklisted servers returned null instead of an empty list..."
-                );
+                    .log(
+                            "Warning: Blacklisted servers returned null instead of an empty list..."
+                    );
             return false;
         }
         boolean listed = BlacklistedServers.contains(server);
@@ -517,36 +517,20 @@ public class Storage {
         }
     }
 
-    public List<UUID> getIgnoredServerPlayers(String type) {
-        List<UUID> ignored = new ArrayList<UUID>();
-        if (type.equalsIgnoreCase("first-join")) {
-            for (String s : ServerFirstJoinMessageDisabled) {
-                CoreBackendServer backendServer =
-                    NetworkJoinMessagesCore.getInstance().getPlugin().getServer(s);
-                if (backendServer != null) {
-                    for (CorePlayer p : backendServer.getPlayersConnected()) {
-                        ignored.add(p.getUniqueId());
-                    }
-                }
-            }
-        } else if (type.equalsIgnoreCase("join")) {
-            for (String s : ServerJoinMessageDisabled) {
-                CoreBackendServer backendServer =
-                    NetworkJoinMessagesCore.getInstance().getPlugin().getServer(s);
-                if (backendServer != null) {
-                    for (CorePlayer p : backendServer.getPlayersConnected()) {
-                        ignored.add(p.getUniqueId());
-                    }
-                }
-            }
-        } else if (type.equalsIgnoreCase("leave")) {
-            for (String s : ServerLeaveMessageDisabled) {
-                CoreBackendServer backendServer =
-                        NetworkJoinMessagesCore.getInstance().getPlugin().getServer(s);
-                if (backendServer != null) {
-                    for (CorePlayer p : backendServer.getPlayersConnected()) {
-                        ignored.add(p.getUniqueId());
-                    }
+    public List<UUID> getIgnoredServerPlayers(MessageType type) {
+        val ignored = new ArrayList<UUID>();
+        val disabledServers = switch (type) {
+            case NETWORK_FIRST_JOIN -> ServerFirstJoinMessageDisabled;
+            case NETWORK_JOIN -> ServerJoinMessageDisabled;
+            case NETWORK_QUIT -> ServerLeaveMessageDisabled;
+            default -> new ArrayList<String>();
+        };
+
+        for (val serverName : disabledServers) {
+            val backendServer = Core.getInstance().getPlugin().getServer(serverName);
+            if (backendServer != null) {
+                for (val p : backendServer.getPlayersConnected()) {
+                    ignored.add(p.getUniqueId());
                 }
             }
         }

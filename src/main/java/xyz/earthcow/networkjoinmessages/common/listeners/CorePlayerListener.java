@@ -1,41 +1,45 @@
 package xyz.earthcow.networkjoinmessages.common.listeners;
 
-import net.kyori.adventure.text.Component;
+import lombok.val;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import xyz.earthcow.networkjoinmessages.common.abstraction.*;
+import xyz.earthcow.networkjoinmessages.common.abstraction.CoreBackendServer;
+import xyz.earthcow.networkjoinmessages.common.abstraction.CorePlayer;
+import xyz.earthcow.networkjoinmessages.common.abstraction.CorePlugin;
+import xyz.earthcow.networkjoinmessages.common.abstraction.PremiumVanish;
+import xyz.earthcow.networkjoinmessages.common.abstraction.ServerType;
+import xyz.earthcow.networkjoinmessages.common.config.ConfigManager;
 import xyz.earthcow.networkjoinmessages.common.events.NetworkJoinEvent;
 import xyz.earthcow.networkjoinmessages.common.events.NetworkQuitEvent;
 import xyz.earthcow.networkjoinmessages.common.events.SwapServerEvent;
-import xyz.earthcow.networkjoinmessages.common.general.ConfigManager;
-import xyz.earthcow.networkjoinmessages.common.general.NetworkJoinMessagesCore;
+import xyz.earthcow.networkjoinmessages.common.general.Core;
 import xyz.earthcow.networkjoinmessages.common.general.Storage;
+import xyz.earthcow.networkjoinmessages.common.util.MessageContext;
 import xyz.earthcow.networkjoinmessages.common.util.MessageHandler;
+import xyz.earthcow.networkjoinmessages.common.util.MessageType;
+
+import java.util.Optional;
 
 public class CorePlayerListener {
 
-    private final NetworkJoinMessagesCore core = NetworkJoinMessagesCore.getInstance();
+    private final Core core = Core.getInstance();
     private final CorePlugin plugin = core.getPlugin();
 
     @Nullable
     private final PremiumVanish premiumVanish = plugin.getVanishAPI();
 
-    private String getSilentPrefix() {
-        return ConfigManager.getPluginConfig().getString("Messages.Misc.SilentPrefix");
-    }
-
     private void handlePlayerJoin(@NotNull CorePlayer player, @NotNull CoreBackendServer server) {
         Storage.getInstance().setConnected(player, true);
         player.setLastKnownConnectedServer(server);
 
-        boolean firstJoin = !core.getFirstJoinTracker().hasJoined(player.getUniqueId());
+        boolean firstJoin = !core.getStorage().hasPlayerJoined(player.getUniqueId());
 
         if (!firstJoin && !Storage.getInstance().isJoinNetworkMessageEnabled()) {
             return;
         }
 
         if (firstJoin) {
-            core.getFirstJoinTracker().markAsJoined(player.getUniqueId(), player.getName());
+            core.getStorage().markPlayerAsJoined(player.getUniqueId(), player.getName());
             if (!Storage.getInstance().isFirstJoinNetworkMessageEnabled()) {
                 return;
             }
@@ -50,45 +54,35 @@ public class CorePlayerListener {
             return;
         }
 
-        String message = firstJoin ? MessageHandler.getInstance().formatFirstJoinMessage(player) : MessageHandler.getInstance().formatJoinMessage(player);
+        val isSilent = Storage.getInstance().getAdminMessageState(player);
+        val messageType = firstJoin ? MessageType.NETWORK_FIRST_JOIN : MessageType.NETWORK_JOIN;
+        val context = new MessageContext(player, "", "", isSilent);
 
-        if (Storage.getInstance().getAdminMessageState(player)) {
-            // Silent
+        if (isSilent) {
             if (player.hasPermission("networkjoinmessages.fakemessage")) {
-                MessageHandler.getInstance().sendMessage(player,
-                    MessageHandler.getInstance().formatMessage(
-                        ConfigManager.getPluginConfig().getString("Messages.Commands.Fakemessage.JoinNotification"),
-                        player
-                    )
-                );
+                MessageHandler.getInstance().sendMessage(player, MessageType.FAKE_MESSAGE_JOIN_NOTIFICATION, context);
             }
 
-            // Send to console
-            core.SilentEvent("JOIN", player.getName());
+            core.silentEvent(messageType, context);
 
             // Send to admin players
             if (Storage.getInstance().notifyAdminsOnSilentMove()) {
-                for (CorePlayer p : plugin.getAllPlayers()
-                    .stream().filter(networkPlayer -> networkPlayer.hasPermission("networkjoinmessages.silent")).toList()) {
-                    MessageHandler.getInstance().sendMessage(p, getSilentPrefix() + message, player);
+                val permittedPlayers = plugin.getAllPlayers().stream()
+                        .filter(networkPlayer -> networkPlayer.hasPermission("networkjoinmessages.silent"))
+                        .toList();
+
+                for (val receiver : permittedPlayers) {
+                    MessageHandler.getInstance().sendMessage(receiver, messageType, context);
                 }
             }
         } else {
             // Not silent
-            MessageHandler.getInstance().broadcastMessage(message, firstJoin ? "first-join" : "join", player);
+            MessageHandler.getInstance().broadcastMessage(messageType, context);
         }
 
-        Component formattedMessage = MessageHandler.deserialize(message);
         // All checks have passed to reach this point
         // Call the custom NetworkJoinEvent
-        NetworkJoinEvent networkJoinEvent = new NetworkJoinEvent(
-            player,
-            MessageHandler.getInstance().getServerDisplayName(server.getName()),
-            Storage.getInstance().getAdminMessageState(player),
-            firstJoin,
-            MessageHandler.serialize(formattedMessage),
-            MessageHandler.stripColor(formattedMessage)
-        );
+        val networkJoinEvent = new NetworkJoinEvent(player, server.getName(), isSilent, firstJoin);
         core.getDiscordWebhookIntegration().onNetworkJoin(networkJoinEvent);
         plugin.fireEvent(networkJoinEvent);
     }
@@ -103,8 +97,9 @@ public class CorePlayerListener {
         if (!Storage.getInstance().isElsewhere(player)) {
             return;
         }
-        String to = server.getName();
-        String from = Storage.getInstance().getFrom(player);
+
+        val to = server.getName();
+        val from = Storage.getInstance().getFrom(player);
 
         if (!Storage.getInstance().isSwapServerMessageEnabled()) {
             return;
@@ -114,35 +109,25 @@ public class CorePlayerListener {
             return;
         }
 
-        String message = MessageHandler.getInstance()
-            .parseSwitchMessage(player, from, to);
+        val isSilent = Storage.getInstance().getAdminMessageState(player);
+        val context = new MessageContext(player, from, to, isSilent);
 
         // Silent
-        if (Storage.getInstance().getAdminMessageState(player)) {
-            NetworkJoinMessagesCore.getInstance()
-                .SilentEvent("MOVE", player.getName(), from, to);
+        if (isSilent) {
+            Core.getInstance().silentEvent(MessageType.NETWORK_SERVER_SWAP, context);
             if (Storage.getInstance().notifyAdminsOnSilentMove()) {
-                for (CorePlayer p : plugin.getAllPlayers()) {
-                    if (p.hasPermission("networkjoinmessages.silent")) {
-                        MessageHandler.getInstance().sendMessage(p, getSilentPrefix() + message, player);
+                for (val receiver : plugin.getAllPlayers()) {
+                    if (receiver.hasPermission("networkjoinmessages.silent")) {
+                        MessageHandler.getInstance().sendMessage(receiver, MessageType.NETWORK_SERVER_SWAP, context);
                     }
                 }
             }
         } else {
-            MessageHandler.getInstance()
-                .broadcastMessage(message, "switch", from, to, player);
+            MessageHandler.getInstance().broadcastMessage(MessageType.NETWORK_SERVER_SWAP, context);
         }
 
-        Component formattedMessage = MessageHandler.deserialize(message);
         // Call the custom ServerSwapEvent
-        SwapServerEvent swapServerEvent = new SwapServerEvent(
-            player,
-            MessageHandler.getInstance().getServerDisplayName(from),
-            MessageHandler.getInstance().getServerDisplayName(to),
-            Storage.getInstance().getAdminMessageState(player),
-            MessageHandler.serialize(formattedMessage),
-            MessageHandler.stripColor(formattedMessage)
-        );
+        val swapServerEvent = new SwapServerEvent(player, from, to, isSilent);
         core.getDiscordWebhookIntegration().onSwapServer(swapServerEvent);
         plugin.fireEvent(swapServerEvent);
     }
@@ -213,34 +198,26 @@ public class CorePlayerListener {
             }
         }
 
-        String message = MessageHandler.getInstance().formatQuitMessage(player);
+        val from = Optional.ofNullable(player.getCurrentServer()).map(CoreBackendServer::getName).orElse("");
+        val isSilent = Storage.getInstance().getAdminMessageState(player);
+        val context = new MessageContext(player, from, "", isSilent);
 
         // Silent
-        if (Storage.getInstance().getAdminMessageState(player)) {
-            core.SilentEvent("QUIT", player.getName());
+        if (isSilent) {
+            core.silentEvent(MessageType.NETWORK_QUIT, context);
             if (Storage.getInstance().notifyAdminsOnSilentMove()) {
-                for (CorePlayer p : plugin.getAllPlayers()) {
-                    if (p.hasPermission("networkjoinmessages.silent")) {
-                        MessageHandler.getInstance().sendMessage(p, getSilentPrefix() + message, player);
+                for (val receiver : plugin.getAllPlayers()) {
+                    if (receiver.hasPermission("networkjoinmessages.silent")) {
+                        MessageHandler.getInstance().sendMessage(receiver, MessageType.NETWORK_QUIT, context);
                     }
                 }
             }
         } else {
-            MessageHandler.getInstance().broadcastMessage(message, "leave", player);
+            MessageHandler.getInstance().broadcastMessage(MessageType.NETWORK_QUIT, context);
         }
 
-        Component formattedMessage = MessageHandler.deserialize(message);
         // Call the custom NetworkQuitEvent
-        NetworkQuitEvent networkQuitEvent = new NetworkQuitEvent(
-            player,
-            MessageHandler.getInstance()
-                .getServerDisplayName(
-                    player.getCurrentServer() != null ? player.getCurrentServer().getName() : "???"
-                ),
-            Storage.getInstance().getAdminMessageState(player),
-            MessageHandler.serialize(formattedMessage),
-            MessageHandler.stripColor(formattedMessage)
-        );
+        val networkQuitEvent = new NetworkQuitEvent(player, from, isSilent);
         core.getDiscordWebhookIntegration().onNetworkQuit(networkQuitEvent);
         plugin.fireEvent(networkQuitEvent);
 

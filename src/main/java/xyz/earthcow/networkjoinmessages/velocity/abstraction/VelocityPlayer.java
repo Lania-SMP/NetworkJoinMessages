@@ -12,11 +12,15 @@ import xyz.earthcow.networkjoinmessages.common.abstraction.CoreBackendServer;
 import xyz.earthcow.networkjoinmessages.common.abstraction.CorePlayer;
 import xyz.earthcow.networkjoinmessages.velocity.general.VelocityMain;
 
+import java.util.Locale;
 import java.util.UUID;
 
 public class VelocityPlayer implements CorePlayer {
+
     private final Player velocityPlayer;
+
     private CoreBackendServer lastKnownConnectedServer;
+
     private final Audience audience;
 
     public VelocityPlayer(Player velocityPlayer) {
@@ -74,6 +78,11 @@ public class VelocityPlayer implements CorePlayer {
     @Override
     public @NotNull Audience getAudience() {
         return audience;
+    }
+
+    @Override
+    public @Nullable Locale getEffectiveLocale() {
+        return velocityPlayer.getEffectiveLocale();
     }
 
     @Override

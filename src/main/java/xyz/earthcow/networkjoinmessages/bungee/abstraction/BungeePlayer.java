@@ -12,6 +12,7 @@ import xyz.earthcow.networkjoinmessages.bungee.general.BungeeMain;
 import xyz.earthcow.networkjoinmessages.common.abstraction.CoreBackendServer;
 import xyz.earthcow.networkjoinmessages.common.abstraction.CorePlayer;
 
+import java.util.Locale;
 import java.util.UUID;
 
 public class BungeePlayer implements CorePlayer {
@@ -72,6 +73,11 @@ public class BungeePlayer implements CorePlayer {
     @Override
     public @NotNull Audience getAudience() {
         return audience;
+    }
+
+    @Override
+    public @Nullable Locale getEffectiveLocale() {
+        return bungeePlayer.getLocale();
     }
 
     @Override
